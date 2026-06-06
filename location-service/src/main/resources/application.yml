@@ -1,0 +1,43 @@
+server:
+  port: 8087
+
+spring:
+  application:
+    name: location-service
+  config:
+    import: "optional:configserver:http://localhost:8888"
+  data:
+    redis:
+      host: localhost
+      port: 6380
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: location-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.imart.*"
+
+geoapify:
+  api-key: ${GEOAPIFY_API_KEY}
+  base-url: https://api.geoapify.com/v1
+  max-drive-seconds: 1800        # 30 minutes max drive time
+  candidate-radius-km: 3        # initial GEOSEARCH radius
+  expanded-radius-km: 5        # fallback if no store found in 5km
+  candidate-count: 5            # top N stores to pass to Geoapify
+
+geo:
+  dark-store-key: "dark_stores:geo"
+  dark-store-meta-prefix: "dark_stores:meta:"
+
+location-service:
+  kafka:
+    topics:
+      dark-store-created: dark_store.created
+      dark-store-deactivated: dark_store.deactivated
+
+logging:
+  pattern:
+    console: "%green(%d{HH:mm:ss.SSS}) %blue(%-5level) %red([%thread]) %yellow(%logger{15}) - %msg%n"

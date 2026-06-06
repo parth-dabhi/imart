@@ -1,0 +1,34 @@
+server:
+  port: 8085
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5436/payment_db
+    username: user
+    password: password
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    consumer:
+      group-id: payment-service
+      auto-offset-reset: earliest
+
+kafka:
+  topics:
+    payment-success: payment.success
+    payment-failed: payment.failed
+    refund-completed: refund.completed
+
+razorpay:
+  key-id: rzp_test_SxtocgYjeBwGaU
+  key-secret: MM5qkXWEfXyVp5YDuxAE6zUQ
+  webhook-secret: webhook_secret_placeholder

@@ -1,0 +1,47 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: delivery-service
+  config:
+    import: "optional:configserver:http://localhost:8888"
+  jpa:
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: localhost
+      port: 6381
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: delivery-service
+      auto-offset-reset: earliest
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+kafka:
+  topics:
+    delivery-assign: delivery.assign
+    delivery-accepted: delivery.accepted
+    delivery-completed: delivery.completed
+    delivery-failed: delivery.failed
+
+delivery:
+  assignment:
+    timeout-seconds: 60           # rider must accept within 60s
+    rider-pool-ttl-minutes: 30    # delivery:tried key TTL in Redis
+
+geoapify:
+  api-key: ${GEOAPIFY_API_KEY}
+  base-url: https://api.geoapify.com/v1
+
+logging:
+  pattern:
+    console: "%green(%d{HH:mm:ss.SSS}) %blue(%-5level) %red([%thread]) %yellow(%logger{15}) - %msg%n"

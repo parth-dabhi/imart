@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iMart Razorpay Checkout</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 40px; text-align: center; } 
+        button { padding: 15px 30px; font-size: 18px; background-color: #528FF0; color: white; border: none; cursor: pointer; border-radius: 5px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); } 
+        button:hover { background-color: #4070c0; }
+    </style>
+</head>
+<body>
+    <h2>Complete Your Payment for iMart</h2>
+    <p>Order ID: <strong th:text="${orderId}">...</strong></p>
+    <p style='font-size: 20px;'>Amount: <strong>₹<span th:text="${amount}">...</span></strong></p>
+    
+    <button id="rzp-button1">Pay Now</button>
+    <div id="status" style="margin-top: 30px; font-weight: bold; font-size: 18px;"></div>
+
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        var orderId = /*[[${orderId}]]*/ 'orderId';
+        var razorpayKeyId = /*[[${razorpayKeyId}]]*/ 'keyId';
+        var amountPaise = /*[[${amountPaise}]]*/ '1000';
+        var gatewayOrderId = /*[[${gatewayOrderId}]]*/ 'gatewayOrderId';
+
+        var options = {
+            "key": razorpayKeyId,
+            "amount": amountPaise,
+            "currency": "INR",
+            "name": "iMart Backend",
+            "description": "Complete Order Payment",
+            "order_id": gatewayOrderId,
+            "handler": function (response){
+                document.getElementById('status').innerText = 'Verifying payment... Please wait.';
+                document.getElementById('status').style.color = '#e67e22';
+                document.getElementById('rzp-button1').style.display = 'none';
+                fetch('/payment-service/api/v1/payments/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        orderId: orderId,
+                        razorpayOrderId: response.razorpay_order_id,
+                        razorpayPaymentId: response.razorpay_payment_id,
+                        razorpaySignature: response.razorpay_signature
+                    })
+                }).then(res => {
+                    if(res.ok) {
+                        document.getElementById('status').innerText = 'Payment Successful! You can safely close this window.';
+                        document.getElementById('status').style.color = 'green';
+                    } else {
+                        document.getElementById('status').innerText = 'Payment verification failed on the server.';
+                        document.getElementById('status').style.color = 'red';
+                    }
+                }).catch(err => {
+                    document.getElementById('status').innerText = 'Error during verification request.';
+                    document.getElementById('status').style.color = 'red';
+                });
+            },
+            "modal": {
+                "ondismiss": function() {
+                    if(document.getElementById('status').innerText.includes('Successful')) return;
+                    document.getElementById('status').innerText = 'Payment window closed. Cancelling order...';
+                    document.getElementById('status').style.color = 'red';
+                    fetch('/payment-service/api/v1/payments/cancel?orderId=' + orderId, { method: 'POST' })
+                    .then(() => {
+                        document.getElementById('status').innerText = 'Payment cancelled successfully. You can close this window.';
+                    });
+                }
+            }
+        };
+        var rzp1 = new Razorpay(options);
+        rzp1.on('payment.failed', function (response){
+            document.getElementById('status').innerText = 'Payment Failed: ' + response.error.description;
+            document.getElementById('status').style.color = 'red';
+        });
+        document.getElementById('rzp-button1').onclick = function(e){
+            rzp1.open();
+            e.preventDefault();
+        }
+        /*]]>*/
+    </script>
+</body>
+</html>

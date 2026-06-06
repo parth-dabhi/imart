@@ -1,0 +1,68 @@
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: auth-service
+              uri: lb://auth-service
+              predicates:
+                - Path=/auth-service/**
+              filters:
+                - StripPrefix=1
+
+            - id: user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/user-service/**
+              filters:
+                  - StripPrefix=1
+
+            - id: product-service
+              uri: lb://product-service
+              predicates:
+                - Path=/product-service/**
+              filters:
+                - StripPrefix=1
+
+            - id: cart-service
+              uri: lb://cart-service
+              predicates:
+                - Path=/cart-service/**
+              filters:
+                - StripPrefix=1
+
+            - id: order-service
+              uri: lb://order-service
+              predicates:
+                - Path=/order-service/**
+              filters:
+                - StripPrefix=1
+
+            - id: inventory-service
+              uri: lb://inventory-service
+              predicates:
+                - Path=/inventory-service/**
+              filters:
+                - StripPrefix=1
+
+            - id: location-service
+              uri: lb://location-service
+              predicates:
+                - Path=/location-service/**
+              filters:
+                - StripPrefix=1
+
+            - id: payment-service
+              uri: lb://payment-service
+              predicates:
+                - Path=/payment-service/**
+              filters:
+                - StripPrefix=1
+
+            - id: delivery-service
+              uri: lb://delivery-service
+              predicates:
+                - Path=/delivery-service/**
+              filters:
+                - StripPrefix=1

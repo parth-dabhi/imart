@@ -1,0 +1,22 @@
+CREATE TABLE users (
+id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+name VARCHAR(100) NOT NULL,
+email VARCHAR(255) UNIQUE NOT NULL,
+phone VARCHAR(20) UNIQUE NOT NULL,
+password_hash VARCHAR(255) NOT NULL,
+created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE addresses (
+   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+   user_id UUID NOT NULL REFERENCES users(id),
+   label VARCHAR(20) NOT NULL,
+   address_line VARCHAR(500) NOT NULL,
+   city VARCHAR(100) NOT NULL,
+   pincode VARCHAR(10) NOT NULL,
+   latitude DECIMAL(9,6),
+   longitude DECIMAL(9,6),
+   is_default BOOLEAN DEFAULT FALSE,
+   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

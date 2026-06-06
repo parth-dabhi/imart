@@ -1,0 +1,3 @@
+ALTER TABLE addresses 
+  ALTER COLUMN latitude TYPE DECIMAL(10, 7),
+  ALTER COLUMN longitude TYPE DECIMAL(11, 7);

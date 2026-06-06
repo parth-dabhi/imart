@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Live Tracking</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    
+    <!-- Bootstrap for basic styling -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/css/bootstrap.min.css"/>
+
+    <!-- Select2 CSS for searchable dropdown -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; width: 100%; }
+        #map { height: 100vh; width: 100vw; }
+        
+        /* This CSS transition is the secret to smooth bike movement between WebSocket updates! */
+        .smooth-marker {
+            transition: transform 1s linear;
+        }
+
+        #controls-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            width: 320px;
+        }
+
+        .tracking-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 15px;
+        }
+
+        #status-toast {
+            position: absolute;
+            top: 90px;
+            left: 10px;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 12px 16px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            max-width: 320px;
+            border-left: 5px solid #0d6efd;
+            transition: all 0.3s ease;
+            display: flex;
+        }
+
+        #status-icon {
+            font-size: 1.5rem;
+        }
+
+        #status-text {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #333;
+            margin: 0;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="controls-container">
+        <!-- Live Order Tracking Card -->
+        <div class="tracking-card">
+            <h5>Live Order Tracking</h5>
+            <div class="mb-2">
+                <label>Order ID:</label>
+                <input type="text" id="orderId" class="form-control form-control-sm" placeholder="e.g. 123e4567...">
+            </div>
+            <div class="mb-2">
+                <label>Dark Store:</label>
+                <select id="startCoords" class="form-select form-select-sm">
+                    <option value="2a5f8d61-2f01-4a58-9c12-61a282823648" data-lat="22.9555513" data-lng="72.6508516">Dark Store 45688</option>
+                    <option value="598d79b9-8b29-4493-b45d-1d1d68ea80ce" data-lat="20.2785621" data-lng="73.0013734">Dark Store 45853</option>
+                    <option value="f82ae0e6-40f6-4558-81fd-4f0767e200b3" data-lat="20.3783780" data-lng="72.9170948">Dark Store 45268</option>
+                    <option value="179f50b0-8a47-4bf8-a817-ef05f432dd7b" data-lat="20.3880742" data-lng="72.8988897">Dark Store 38882</option>
+                    <option value="042c971d-3c20-456b-9bc6-e074e423d869" data-lat="20.6054176" data-lng="72.9178386">Dark Store 45426</option>
+                    <option value="58d858ca-1184-4afa-9252-b13b8ec8e5dc" data-lat="20.9459460" data-lng="72.9333786">Dark Store 37338</option>
+                    <option value="2bd495d0-60f2-4f8b-870a-4316c2d63129" data-lat="21.1378928" data-lng="72.7961231">Dark Store 35950</option>
+                    <option value="30c3a5d5-2e65-49ca-ba3a-bf98a161949c" data-lat="21.1430390" data-lng="72.7734288">Dark Store 34688</option>
+                    <option value="9777e6a7-c2ac-47fb-a85a-ab6c009e5b3e" data-lat="21.1419206" data-lng="72.8815425">Dark Store 43717</option>
+                    <option value="be1fd572-dfd3-4465-a6ff-18ccd82cea76" data-lat="21.1617892" data-lng="72.8009444">Dark Store 35392</option>
+                    <option value="65d52721-3d13-4d14-a15c-ff17cbc306eb" data-lat="21.1876933" data-lng="72.8294741">Dark Store 41601</option>
+                    <option value="ef21301b-2634-4274-aed7-a45af7193708" data-lat="21.1829996" data-lng="72.8797814">Dark Store 40587</option>
+                    <option value="46c6fef1-6e1d-4d8a-816e-b312741c9c78" data-lat="21.1897563" data-lng="72.7720532">Dark Store 36588</option>
+                    <option value="1a6400f4-80a5-4ca6-a4f2-0d35e6cf3754" data-lat="21.1964563" data-lng="72.8609739">Dark Store 37428</option>
+                    <option value="4a0f42f3-539b-4f62-b903-a2aeb39177d7" data-lat="21.1990469" data-lng="72.7982192">Dark Store 40811</option>
+                    <option value="0d9b1eda-ba09-4fec-9d5a-a367fc13dea6" data-lat="21.2016937" data-lng="72.7801287">Dark Store 35550</option>
+                    <option value="f609344e-f547-4363-b5b0-deed6d6f990c" data-lat="21.2177139" data-lng="72.8857215">Dark Store 39112</option>
+                    <option value="8e46b635-d869-487b-8eb1-f0e2b453fdba" data-lat="21.2303409" data-lng="72.8242570">Dark Store 37166</option>
+                    <option value="37917a32-c043-4c33-bbaf-0c9fc810d7b7" data-lat="21.2304565" data-lng="72.7793960">Dark Store 35936</option>
+                    <option value="d8d1d6d9-370b-4f2a-a437-edd674eb86a6" data-lat="21.2372876" data-lng="72.8744410">Dark Store 37124</option>
+                    <option value="c65ba8c1-a0f5-4dd5-a9c0-a7b247acc628" data-lat="21.5180439" data-lng="70.4398547">Dark Store 42160</option>
+                    <option value="bb1fdf9b-285f-4c91-a135-20d11219de97" data-lat="21.5931038" data-lng="73.0268741">Dark Store 40200</option>
+                    <option value="e506d4f7-98a5-433e-b9bd-082866b5d216" data-lat="21.6287166" data-lng="72.9971150">Dark Store 44313</option>
+                    <option value="6162db85-82a9-4e84-959a-355409b3e750" data-lat="21.7038124" data-lng="72.9860873">Dark Store 42478</option>
+                    <option value="6c852e07-98b1-48b6-8bd1-adaa3920fe91" data-lat="21.7648442" data-lng="72.1547446">Dark Store 39216</option>
+                    <option value="74429d6b-6ae6-4b32-8458-4cf9a965bcff" data-lat="21.7637752" data-lng="72.1237578">Dark Store 44255</option>
+                    <option value="9d892316-56d4-467c-b45d-8f320343ce37" data-lat="22.2512897" data-lng="70.7769771">Dark Store 45280</option>
+                    <option value="841fa808-5287-4ae0-9831-415977774a89" data-lat="22.2674897" data-lng="70.8019711">Dark Store 40202</option>
+                    <option value="3e4a5539-5f89-45d2-82de-e53c2701b971" data-lat="22.2471102" data-lng="73.2063698">Dark Store 40582</option>
+                    <option value="b07677d3-b057-4390-bb50-162c412ff1db" data-lat="22.2695019" data-lng="70.7612414">Dark Store 35934</option>
+                    <option value="a4bc9564-d18b-44f8-9a1b-2d5cad6e9330" data-lat="22.2708898" data-lng="73.1470424">Dark Store 41655</option>
+                    <option value="abc982b7-99e8-4f6a-b31e-efcb671c5234" data-lat="22.2749367" data-lng="73.1900734">Dark Store 36676</option>
+                    <option value="84f77944-aa0c-46ae-b01e-f67cb9f0527e" data-lat="22.2863577" data-lng="73.2455250">Dark Store 42052</option>
+                    <option value="bf13d1f1-1fb1-4f2c-9709-968847d7481f" data-lat="22.2796383" data-lng="73.1297300">Dark Store 34028</option>
+                    <option value="c7348fad-0829-42e2-a1ec-702a0728e194" data-lat="22.2856615" data-lng="70.7719099">Dark Store 36483</option>
+                    <option value="059bdd40-7db7-4fa3-9ac8-d1e28e327372" data-lat="22.2944808" data-lng="70.7595729">Dark Store 43657</option>
+                    <option value="f095a6bb-6241-4f58-9fa2-483a59f5fd71" data-lat="22.2938804" data-lng="73.1542601">Dark Store 36084</option>
+                    <option value="7ce32fba-8d85-4eb0-8ff4-0d7d1a87d8d1" data-lat="22.2939912" data-lng="73.2032010">Dark Store 36355</option>
+                    <option value="3289f2d7-e969-43af-a142-29c9f231f4bb" data-lat="22.2880308" data-lng="73.3563980">Dark Store 45516</option>
+                    <option value="7e4c8baa-b6e8-453f-9ec6-3319e827d12d" data-lat="22.2953477" data-lng="70.8036272">Dark Store 36255</option>
+                    <option value="b530a3fa-5cd9-4f15-a0ce-ef5aebb975e8" data-lat="22.3123321" data-lng="70.7612283">Dark Store 37804</option>
+                    <option value="61cfd949-a30f-4246-8eb2-515e04795639" data-lat="22.3178223" data-lng="73.1261030">Dark Store 36030</option>
+                    <option value="c37a81fc-c69e-49ea-99a0-898a021c80bf" data-lat="22.3173732" data-lng="73.1449020">Dark Store 42482</option>
+                    <option value="7244a2c5-229a-4fe9-b71c-1dacedf6c5a8" data-lat="22.3084934" data-lng="73.1673812">Dark Store 41873</option>
+                    <option value="902f8ea6-d227-40aa-8634-676c89a0e745" data-lat="22.3204253" data-lng="73.2070998">Dark Store 43503</option>
+                    <option value="8050b807-a337-4498-a504-884952489aa4" data-lat="22.3052208" data-lng="73.2288361">Dark Store 42316</option>
+                    <option value="759f0ac6-3b3e-48b5-a66e-cb416e96a9b7" data-lat="22.3228193" data-lng="73.2533401">Dark Store 44259</option>
+                    <option value="afdf1fb0-74e0-4857-b8d3-30983b9e8e79" data-lat="22.3441262" data-lng="73.1740520">Dark Store 41209</option>
+                    <option value="3c291b09-efa8-4348-bc21-7c55a8eb68b1" data-lat="22.3496801" data-lng="73.2028222">Dark Store 39447</option>
+                    <option value="47255652-ed14-481c-8192-3263d0fdcec2" data-lat="22.2938641" data-lng="73.1353728">Dark Store 42114</option>
+                    <option value="a81dbd39-d72e-4537-b912-127fb50c87dd" data-lat="22.5446642" data-lng="72.9684293">Dark Store 40524</option>
+                    <option value="0bfd0038-8713-483c-82b2-28de2e03acb9" data-lat="22.5454257" data-lng="72.9269511">Dark Store 36680</option>
+                    <option value="d1d0ef7c-4a6d-4d7e-bea6-71e1bc33cccd" data-lat="22.5642895" data-lng="72.9558527">Dark Store 36868</option>
+                    <option value="667fae89-e3fb-4dc0-bc28-128e3f6b05f7" data-lat="22.6900828" data-lng="72.8670414">Dark Store 40775</option>
+                    <option value="1e2d2d7b-cb16-4539-838a-f625202a4cac" data-lat="21.7202449" data-lng="73.0204685">Dark Store 37794</option>
+                    <option value="f8ada85c-e7b5-4430-82f6-df38bb4c4dea" data-lat="22.4766628" data-lng="70.0508921">Dark Store 41109</option>
+                    <option value="6bf9d183-4695-4f26-a7da-465d4043481d" data-lat="22.8115027" data-lng="70.8263795">Dark Store 41785</option>
+                    <option value="2fc8377e-0704-4b01-987a-1fc1d3e953f3" data-lat="22.9521981" data-lng="72.5936854">Dark Store 35844</option>
+                    <option value="78fb7108-0d3f-4e06-9692-3da0fb3d0fb0" data-lat="22.9777498" data-lng="72.6085524">Dark Store 35848</option>
+                    <option value="cc2ec42e-0396-4784-9b5e-e25937247a72" data-lat="22.9935232" data-lng="72.5015152">Dark Store 34112</option>
+                    <option value="7778df4a-dd6d-41f8-a248-6e68d09585c0" data-lat="22.9987165" data-lng="72.4681237">Dark Store 38022</option>
+                    <option value="cc07e84f-4213-4098-8e06-821118e72002" data-lat="23.0022637" data-lng="72.5167319">Dark Store 35928</option>
+                    <option value="35c6b0f7-dc74-4bb6-9d03-c3e1a78cd596" data-lat="23.0026994" data-lng="72.5897657">Dark Store 41357</option>
+                    <option value="ab66e98d-93ae-4665-a27f-253eedc41073" data-lat="23.0023536" data-lng="72.6194781">Dark Store 41201</option>
+                    <option value="a03d4f89-6f1f-4a74-8430-04d43a88f5df" data-lat="22.9952255" data-lng="72.6586400">Dark Store 34260</option>
+                    <option value="7ef827dd-77af-427b-9040-ef4c736d39fb" data-lat="22.9916648" data-lng="72.6035321">Dark Store 34026</option>
+                    <option value="edd30f37-ee8e-4492-a377-be999c697fa2" data-lat="23.0224793" data-lng="72.5475605">Dark Store 45478</option>
+                    <option value="6b041ff0-6890-4025-b341-e2beb9600992" data-lat="23.0206086" data-lng="72.5651504">Dark Store 35914</option>
+                    <option value="9c389db3-b1bd-4976-a4e8-b6f906c22031" data-lat="23.0069653" data-lng="72.4558515">Dark Store 35586</option>
+                    <option value="129dcd22-ac86-401d-b5ce-ec2dcd732019" data-lat="23.0182975" data-lng="72.4715242">Dark Store 41147</option>
+                    <option value="d546a1cd-2ca3-43c1-bc1c-aee0ba60be2e" data-lat="23.0246980" data-lng="72.5073493">Dark Store 43647</option>
+                    <option value="381de884-d832-4cc9-bf7e-12aa8ab56e95" data-lat="23.0168018" data-lng="72.5192059">Dark Store 35032</option>
+                    <option value="71a67c50-93a8-4ffd-a550-cc36f7e8f921" data-lat="23.0149558" data-lng="72.5963450">Dark Store 46317</option>
+                    <option value="1c13899f-31a2-416a-b9a7-72469d155189" data-lat="23.0154319" data-lng="72.6734387">Dark Store 44335</option>
+                    <option value="9b77869a-81f2-4297-aaa9-c0df6dd650f8" data-lat="23.0461285" data-lng="72.5040747">Dark Store 35528</option>
+                    <option value="60acf416-5e7b-4da7-9344-e19706f64c3e" data-lat="23.0280017" data-lng="72.5246839">Dark Store 30560</option>
+                    <option value="80a3b517-a487-40a6-bec4-68ffc119fc44" data-lat="23.0386377" data-lng="72.6287772">Dark Store 35906</option>
+                    <option value="df133bc1-23cb-436c-a3f0-5a554abe8336" data-lat="23.0421939" data-lng="72.6636655">Dark Store 36862</option>
+                    <option value="6768ac50-ed1b-4e1a-a3ad-f3931819d2a3" data-lat="23.0639343" data-lng="70.1315961">Dark Store 42853</option>
+                    <option value="15ea28a9-4dcf-4636-bec9-3dc667cb5f35" data-lat="23.0340866" data-lng="72.4729978">Dark Store 44385</option>
+                    <option value="f584c377-9933-4d0f-b52e-9fe257c8801e" data-lat="23.0364178" data-lng="72.5229791">Dark Store 35648</option>
+                    <option value="2af11e49-bcc5-45d4-b8aa-e4881c5cefdb" data-lat="23.0364357" data-lng="72.5575318">Dark Store 34296</option>
+                    <option value="2061e94b-a0d5-46f1-b174-db0276c94740" data-lat="23.0482710" data-lng="72.5896421">Dark Store 34676</option>
+                    <option value="bb1aeebe-be6a-48bf-a633-920023cf7e8f" data-lat="23.0459982" data-lng="72.5355823">Dark Store 38604</option>
+                    <option value="bd62e671-bd8e-48fe-a93f-02639d1b4e53" data-lat="23.0757899" data-lng="70.1065124">Dark Store 39334</option>
+                    <option value="39a82ead-9f25-458a-8d42-9c4226cec014" data-lat="23.0512558" data-lng="72.4803099">Dark Store 36082</option>
+                    <option value="de1e9594-f8f3-4af7-a688-5e468b4a7702" data-lat="23.0591654" data-lng="72.5389408">Dark Store 46239</option>
+                    <option value="fb94e12e-cb12-457d-a73d-494364cc7d1d" data-lat="23.0495490" data-lng="72.5141345">Dark Store 43987</option>
+                    <option value="bdbad1ff-2fbf-4774-83aa-a44d5faf930a" data-lat="23.0724482" data-lng="72.5619100">Dark Store 45016</option>
+                    <option value="faf0dc99-2fb7-4930-9f7b-5937826b605c" data-lat="23.0636244" data-lng="72.6510774">Dark Store 45480</option>
+                    <option value="dc22f2e2-fc8b-45c3-ba50-715c77baa44b" data-lat="23.0648955" data-lng="72.6691527">Dark Store 34024</option>
+                    <option value="5cbe9292-9308-479e-a5e2-d8203737452d" data-lat="23.0810810" data-lng="72.5001494">Dark Store 36638</option>
+                    <option value="5f1ba8eb-5aee-48d9-b669-5c1d64d5db43" data-lat="23.0810810" data-lng="72.5320335">Dark Store 36852</option>
+                    <option value="9fccc6b7-e4d8-4d90-b456-1df724c9eaf9" data-lat="23.1087525" data-lng="72.6312411">Dark Store 39467</option>
+                    <option value="974af4ee-f223-4a70-a7f6-bf69c23f8ea4" data-lat="23.1102774" data-lng="72.6056350">Dark Store 34030</option>
+                    <option value="3346c1a0-b15a-4d90-82df-5933715fa217" data-lat="23.1121549" data-lng="72.6588161">Dark Store 39368</option>
+                    <option value="b3f756ab-62fd-4457-9a96-5817d1be28b7" data-lat="23.0841218" data-lng="72.6796906">Dark Store 43762</option>
+                    <option value="16e57a3a-8f9d-4ea2-932e-fcf9c1ad8668" data-lat="23.0988889" data-lng="72.5425069">Dark Store 35028</option>
+                    <option value="d2bf312a-39ca-4975-9876-78f1e0fa3ee8" data-lat="23.0884056" data-lng="72.5619100">Dark Store 34258</option>
+                    <option value="818fa419-9e1b-4254-b446-be455e48a9dc" data-lat="23.1172113" data-lng="72.5634385">Dark Store 29861</option>
+                    <option value="2a3b2580-d37a-4680-9074-2df70f1c8a43" data-lat="23.1307872" data-lng="72.5521176">Dark Store 35836</option>
+                    <option value="9b59e7d1-e8fe-4689-81ca-69ebaf04dab7" data-lat="23.1477327" data-lng="72.5406877">Dark Store 33998</option>
+                    <option value="568c81b8-5d95-4f17-ba5f-61e72abec9c6" data-lat="23.1326107" data-lng="72.5815647">Dark Store 40527</option>
+                    <option value="fe94abb2-a54b-4e54-a120-ea175f877b19" data-lat="23.1621620" data-lng="72.6455240">Dark Store 34666</option>
+                    <option value="ea4d31a2-28df-435c-a3b8-c18fd53a7988" data-lat="23.1838306" data-lng="72.6307872">Dark Store 35300</option>
+                    <option value="b82745c3-584e-44c1-ac40-af0ecde72bde" data-lat="23.1902804" data-lng="72.6080587">Dark Store 43191</option>
+                    <option value="7d36207c-865d-4462-8986-8c729db9427b" data-lat="23.2150946" data-lng="72.6481014">Dark Store 37806</option>
+                    <option value="4d873aa8-b933-4f0a-8b38-43a65bfed855" data-lat="23.2413655" data-lng="69.6777875">Dark Store 38886</option>
+                    <option value="1bfb97f2-7b43-49e9-828d-3621b80abdb2" data-lat="23.2322161" data-lng="69.6427900">Dark Store 46851</option>
+                    <option value="f203e97b-1f37-4a25-a480-b0dab4962427" data-lat="23.2343833" data-lng="72.5001601">Dark Store 41305</option>
+                    <option value="200e2a48-15a0-4322-8c43-b413dfe01f4d" data-lat="23.2297300" data-lng="72.6187290">Dark Store 38408</option>
+                    <option value="0b5ef838-bb0f-499d-8cc1-2cc98e963391" data-lat="23.5939078" data-lng="72.3810285">Dark Store 39332</option>
+                    <option value="39cc0391-8e2c-4671-8553-0ab2862c0ee5" data-lat="24.1737222" data-lng="72.4239231">Dark Store 45020</option>
+                    <option value="041eeff7-9ba3-4a70-a08c-2e4dfce26542" data-lat="24.5470246" data-lng="73.7033214">Dark Store 36304</option>
+                    <option value="3fe0be4e-90a1-441e-b39f-0867e65b55a8" data-lat="24.5645272" data-lng="73.7194627">Dark Store 36363</option>
+                    <option value="38f8788b-f74f-4f89-810a-9a6fa68037fd" data-lat="24.5834233" data-lng="73.6665030">Dark Store 36980</option>
+                    <option value="813cac05-f9fb-4298-9018-c9d797bcb035" data-lat="24.5952752" data-lng="73.7692018">Dark Store 39569</option>
+                    <option value="9417b798-5ce0-4a2c-8088-63f79a5ae7ae" data-lat="24.5862104" data-lng="73.6993713">Dark Store 45692</option>
+                    <option value="d390d4fa-cfcb-4f51-9f9c-2c0e4e55cca8" data-lat="24.5859588" data-lng="73.7198675">Dark Store 36349</option>
+                    <option value="acb972fe-0860-4608-b952-f12bb7c2d84b" data-lat="24.6126624" data-lng="73.7040649">Dark Store 39834</option>
+
+                </select>
+            </div>
+            <div class="mb-2">
+                <label>End (Lat, Lng):</label>
+                <input type="text" id="endCoords" class="form-control form-control-sm" placeholder="e.g. 22.318414, 73.227532">
+            </div>
+            <button class="btn btn-primary btn-sm w-100 mb-2" onclick="startTracking()">1. Show Route & Connect</button>
+            <button class="btn btn-success btn-sm w-100 mb-2" onclick="triggerBackendSimulation()">2. Trigger Backend Rider</button>
+            <button class="btn btn-danger btn-sm w-100" onclick="resetTracking()">3. Reset</button>
+            <hr>
+            <small id="status" class="text-muted">Status: Disconnected</small>
+        </div>
+
+        <!-- Rider Details Card -->
+        <div class="tracking-card" id="rider-card" style="background: linear-gradient(135deg, #ffffff, #f8f9fa); border: 1px solid #e9ecef; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.08);">
+            <h5>Rider Details</h5>
+            <div class="d-flex align-items-center mt-2">
+                <div style="font-size: 2.2rem; margin-right: 15px;">🏍️</div>
+                <div>
+                    <p class="mb-1" style="font-size: 0.9rem;"><strong>Name:</strong> <span id="rider-name">-</span></p>
+                    <p class="mb-0" style="font-size: 0.9rem;"><strong>Phone:</strong> <span id="rider-phone">-</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="status-toast">
+        <div id="status-icon">🚴</div>
+        <div id="status-text">Great news! Your delivery partner is on the way to pick up your order.</div>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
+    <script th:inline="javascript">
+        // ==========================================
+        // INITIALIZE SELECT2
+        // ==========================================
+        $(document).ready(function() {
+            $('#startCoords').select2({
+                placeholder: "Search for a dark store",
+                allowClear: true
+            });
+        });
+        // ==========================================
+        // CONFIGURATION
+        // ==========================================
+        
+        // Add your Geoapify API key here
+        const GEOAPIFY_API_KEY = /*[[${geoapifyApiKey}]]*/ 'NOT_SET';
+        
+        const DELIVERY_SERVICE_URL = "http://localhost:8088"; // Adjust if different
+
+        // Helper to parse coordinates from input
+        function getCoords(inputId) {
+            if (inputId === 'startCoords') {
+                const sel = document.getElementById(inputId);
+                if (sel.selectedIndex >= 0) {
+                    const opt = sel.options[sel.selectedIndex];
+                    if (opt.dataset.lat && opt.dataset.lng) {
+                        return { lat: parseFloat(opt.dataset.lat), lng: parseFloat(opt.dataset.lng) };
+                    }
+                }
+            }
+            const val = document.getElementById(inputId).value;
+            const parts = val.split(',').map(p => parseFloat(p.trim()));
+            return { lat: parts[0], lng: parts[1] };
+        }
+
+        // ==========================================
+        // MAP INITIALIZATION
+        // ==========================================
+        // Initialize over India by default
+        const map = L.map('map').setView([22.0, 78.0], 5);
+
+        // OSM Bright tiles (Standard OSM used here, replace with specific tile provider if needed)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Define Icons
+        const bikeIcon = L.icon({
+            iconUrl: 'delivery-bike.png', // Local delivery bike icon
+            iconSize: [40, 40],
+            iconAnchor: [20, 20],
+            className: 'smooth-marker' // Applies the smooth CSS transition
+        });
+
+        const storeIcon = L.icon({
+            iconUrl: '8771926.png', // Local store icon
+            iconSize: [35, 35],
+            iconAnchor: [17, 35]
+        });
+
+        const homeIcon = L.icon({
+            iconUrl: '11529542.png', // Local home icon
+            iconSize: [35, 35],
+            iconAnchor: [17, 35]
+        });
+
+        let storeMarker = null;
+        let customerMarker = null;
+        let riderMarker = null;
+        let stompClient = null;
+        let routePolyline = null;
+
+        // ==========================================
+        // 1. FETCH ROUTE FROM GEOAPIFY & DRAW PATH
+        // ==========================================
+        async function fetchAndDrawRoute() {
+            if (!GEOAPIFY_API_KEY) {
+                alert("Please add your GEOAPIFY_API_KEY to the script.");
+                return;
+            }
+
+            const start = getCoords('startCoords');
+            const end = getCoords('endCoords');
+
+            // Set Markers
+            if (storeMarker) map.removeLayer(storeMarker);
+            if (customerMarker) map.removeLayer(customerMarker);
+
+            storeMarker = L.marker([start.lat, start.lng], {icon: storeIcon}).addTo(map)
+                .bindTooltip("Dark Store (Start)", {permanent: false, direction: 'top'});
+            customerMarker = L.marker([end.lat, end.lng], {icon: homeIcon}).addTo(map)
+                .bindTooltip("Customer Home (End)", {permanent: false, direction: 'top'});
+
+            // Automatically zoom to the markers immediately, even before the route loads!
+            const markerGroup = new L.featureGroup([storeMarker, customerMarker]);
+            map.fitBounds(markerGroup.getBounds(), {padding: [50, 50]});
+
+            const waypoints = `${start.lat},${start.lng}|${end.lat},${end.lng}`;
+            const url = `https://api.geoapify.com/v1/routing?waypoints=${waypoints}&mode=drive&apiKey=${GEOAPIFY_API_KEY}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.features && data.features.length > 0) {
+                    const geometry = data.features[0].geometry;
+                    
+                    // Geoapify returns coordinates as [lng, lat], Leaflet expects [lat, lng]
+                    const latLngs = geometry.coordinates[0].map(coord => [coord[1], coord[0]]);
+
+                    if (routePolyline) map.removeLayer(routePolyline);
+                    
+                    routePolyline = L.polyline(latLngs, {
+                        color: 'rgb(13, 110, 253)', 
+                        weight: 6,
+                        opacity: 1
+                    }).addTo(map);
+
+                    map.fitBounds(routePolyline.getBounds(), {padding: [50, 50]});
+                    
+                    document.getElementById('status').innerText = "Status: Route drawn. Connecting to WebSocket...";
+                }
+            } catch (error) {
+                console.error("Error fetching route:", error);
+                document.getElementById('status').innerText = "Status: Failed to load route.";
+            }
+        }
+
+        // ==========================================
+        // 2. CONNECT TO WEBSOCKET FOR LIVE UPDATES
+        // ==========================================
+        function connectWebSocket(orderId) {
+            const socket = new SockJS(`${DELIVERY_SERVICE_URL}/ws`);
+            stompClient = Stomp.over(socket);
+            stompClient.debug = null; // Disable noisy logs
+
+            stompClient.connect({}, function (frame) {
+                document.getElementById('status').innerText = "Status: Connected to WebSocket. Waiting for rider...";
+                
+                // Subscribe to the order's specific location topic
+                stompClient.subscribe(`/topic/order/${orderId}/location`, function (message) {
+                    const update = JSON.parse(message.body);
+                    updateRiderPosition(update.latitude, update.longitude);
+                });
+
+                // Subscribe to the order's status changes
+                stompClient.subscribe(`/topic/order/${orderId}/status`, function (message) {
+                    const update = JSON.parse(message.body);
+                    const toast = document.getElementById('status-toast');
+                    
+                    let text = "Pending...";
+                    let icon = "⏳";
+                    let color = "#6c757d";
+
+                    switch(update.status) {
+                        case 'ASSIGNED':
+                            text = "Great news! Your delivery partner is on the way to pick up your order.";
+                            icon = "🚴";
+                            color = "#0dcaf0";
+                            break;
+                        case 'PICKED_UP':
+                            text = "Your order has been picked up and is heading your way.";
+                            icon = "📦";
+                            color = "#0d6efd";
+                            break;
+                        case 'IN_TRANSIT':
+                            text = "Almost there! Your order is on the road to your doorstep.";
+                            icon = "🛵";
+                            color = "#0d6efd";
+                            break;
+                        case 'REACHED':
+                            text = "Your delivery partner has arrived. Please collect your order.";
+                            icon = "📍";
+                            color = "#ffc107";
+                            break;
+                        case 'DELIVERED':
+                            text = "Delivered! Thank you for shopping with us.";
+                            icon = "🎉";
+                            color = "#198754";
+                            break;
+                        case 'FAILED':
+                            text = "Delivery couldn't be completed. Please contact support if needed.";
+                            icon = "⚠️";
+                            color = "#dc3545";
+                            break;
+                    }
+
+                    toast.style.borderLeftColor = color;
+                    document.getElementById('status-icon').innerText = icon;
+                    document.getElementById('status-text').innerText = text;
+                    
+                    // Also fetch rider details just in case they were assigned or updated
+                    fetchRiderDetails(orderId);
+                });
+            }, function(error) {
+                console.error("STOMP error:", error);
+                document.getElementById('status').innerText = "Status: WebSocket disconnected.";
+            });
+        }
+
+        // ==========================================
+        // 3. UPDATE RIDER BIKE ON MAP
+        // ==========================================
+        function updateRiderPosition(lat, lng) {
+            if (!riderMarker) {
+                // First time we see the rider, create the marker
+                riderMarker = L.marker([lat, lng], {icon: bikeIcon}).addTo(map);
+            } else {
+                // Subsequent updates: setLatLng automatically triggers the CSS transition!
+                riderMarker.setLatLng([lat, lng]);
+            }
+            // Optional: make map follow the rider
+            // map.panTo([lat, lng]);
+        }
+
+        // ==========================================
+        // BUTTON HANDLERS
+        // ==========================================
+        function startTracking() {
+            const orderId = document.getElementById('orderId').value;
+            if (!orderId) return alert("Enter Order ID");
+            
+            saveState();
+            localStorage.setItem('isTracking', 'true');
+
+            fetchAndDrawRoute();
+            connectWebSocket(orderId);
+            fetchRiderDetails(orderId);
+        }
+
+        function fetchRiderDetails(orderId) {
+            fetch(`${DELIVERY_SERVICE_URL}/api/v1/deliveries/${orderId}`)
+                .then(res => {
+                    if(!res.ok) throw new Error("Delivery not found");
+                    return res.json();
+                })
+                .then(data => {
+                    if (data.riderName) {
+                        document.getElementById('rider-name').innerText = data.riderName;
+                        document.getElementById('rider-phone').innerText = data.riderPhone;
+                        document.getElementById('rider-card').style.display = 'block';
+                    }
+                })
+                .catch(err => console.error("Error fetching rider details", err));
+        }
+
+        function triggerBackendSimulation() {
+            const orderId = document.getElementById('orderId').value;
+            const riderId = "f5bb2795-4ba4-4b8e-bdb1-7e6f78531779"; // dummy rider
+            
+            const start = getCoords('startCoords');
+            const end = getCoords('endCoords');
+            
+            const url = `${DELIVERY_SERVICE_URL}/api/v1/deliveries/${orderId}/simulate?riderId=${riderId}&startLat=${start.lat}&startLng=${start.lng}&endLat=${end.lat}&endLng=${end.lng}`;
+            
+            fetch(url, { method: 'POST' })
+                .then(res => {
+                    if (res.ok) {
+                        document.getElementById('status').innerText = "Status: Simulation started on backend!";
+                    } else {
+                        alert("Failed to start simulation on backend.");
+                    }
+                })
+                .catch(err => console.error("Sim error:", err));
+        }
+
+        // ==========================================
+        // LOCAL STORAGE & PRESERVATION
+        // ==========================================
+        function saveState() {
+            localStorage.setItem('orderId', document.getElementById('orderId').value);
+            localStorage.setItem('startCoords', document.getElementById('startCoords').value);
+            localStorage.setItem('endCoords', document.getElementById('endCoords').value);
+        }
+
+        function restoreState() {
+            if (localStorage.getItem('orderId')) document.getElementById('orderId').value = localStorage.getItem('orderId');
+            if (localStorage.getItem('startCoords')) document.getElementById('startCoords').value = localStorage.getItem('startCoords');
+            if (localStorage.getItem('endCoords')) document.getElementById('endCoords').value = localStorage.getItem('endCoords');
+        }
+
+        function resetTracking() {
+            localStorage.removeItem('orderId');
+            localStorage.removeItem('startCoords');
+            localStorage.removeItem('endCoords');
+            localStorage.removeItem('isTracking');
+
+            if (stompClient) stompClient.disconnect();
+            if (routePolyline) map.removeLayer(routePolyline);
+            if (storeMarker) map.removeLayer(storeMarker);
+            if (customerMarker) map.removeLayer(customerMarker);
+            if (riderMarker) map.removeLayer(riderMarker);
+
+            document.getElementById('orderId').value = '';
+            document.getElementById('startCoords').value = '';
+            document.getElementById('endCoords').value = '';
+            document.getElementById('status').innerText = "Status: Reset and Disconnected";
+            
+            storeMarker = null;
+            customerMarker = null;
+            riderMarker = null;
+            routePolyline = null;
+            stompClient = null;
+            
+            document.getElementById('status-icon').innerText = "🚴";
+            document.getElementById('status-text').innerText = "Great news! Your delivery partner is on the way to pick up your order.";
+            document.getElementById('status-toast').style.borderLeftColor = "#0d6efd";
+            document.getElementById('rider-name').innerText = "-";
+            document.getElementById('rider-phone').innerText = "-";
+        }
+
+        // Run on load
+        window.addEventListener('DOMContentLoaded', () => {
+            const params = new URLSearchParams(window.location.search);
+            const qOrderId = params.get('orderId');
+            const qStartCoords = params.get('startCoords');
+            const qEndCoords = params.get('endCoords');
+
+            if (qOrderId) document.getElementById('orderId').value = qOrderId;
+            if (qStartCoords) document.getElementById('startCoords').value = qStartCoords;
+            if (qEndCoords) document.getElementById('endCoords').value = qEndCoords;
+
+            if (!qOrderId && !qStartCoords && !qEndCoords) {
+                restoreState();
+            }
+
+            if (localStorage.getItem('isTracking') === 'true' || (qOrderId && qStartCoords && qEndCoords)) {
+                // Wait for map and DOM to fully settle before auto-starting
+                setTimeout(startTracking, 500);
+            }
+            
+            // Trigger select2 update if value was restored or set from URL
+            if ($('#startCoords').val()) {
+                $('#startCoords').trigger('change');
+            }
+        });
+
+    </script>
+</body>
+</html>
